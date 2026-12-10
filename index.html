@@ -1,23 +1,6 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -509,6 +492,9 @@ th {
     }
 }
 
+.upsize-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; color:#8b1028; font-size:14px; }
+.upsize-controls button { border:1px solid #ddd; border-radius:7px; background:white; padding:7px 12px; cursor:pointer; }
+.upsize-controls button:disabled { opacity:.4; cursor:default; }
 </style>
 </head>
 
@@ -780,6 +766,10 @@ Cups
 <div class="summary-line">
 <span>Takeaway Charge</span>
 <strong>+ RM<span id="takeawayFee">0.00</span></strong>
+</div>
+<div class="summary-line">
+<span>Upsize Charge (<span id="upsizeCups">0</span> cups)</span>
+<strong>+ RM<span id="upsizeFee">0.00</span></strong>
 </div>
 <div class="summary-line discount-line">
 
@@ -1167,6 +1157,8 @@ Clear History
 
 <th>Order Type</th>
 <th>Takeaway Charge</th>
+<th>Upsize Cups</th>
+<th>Upsize Charge</th>
 <th>Payment</th>
 
 <th>Total</th>
@@ -1207,6 +1199,7 @@ let total = 0;
 let paymentMethod = "Cash";
 let orderType = "Dine-in";
 let takeawayFee = 0;
+let upsizeFee = 0;
 
 
 /*
@@ -1258,7 +1251,8 @@ function addItem(name, price) {
 
             price: price,
 
-            quantity: 1
+            quantity: 1,
+            upsize: 0
 
         };
 
@@ -1283,6 +1277,7 @@ function increaseItem(name) {
 function decreaseItem(name) {
 
     cart[name].quantity--;
+    cart[name].upsize = Math.min(cart[name].upsize, cart[name].quantity);
 
 
     if (cart[name].quantity <= 0) {
@@ -1297,6 +1292,17 @@ function decreaseItem(name) {
 }
 
 
+
+function changeUpsize(name, delta) {
+    const item = cart[name];
+    if (!item) return;
+    item.upsize = Math.max(0, Math.min(item.quantity, item.upsize + delta));
+    updateCart();
+}
+
+function getUpsizeCount() {
+    return Object.values(cart).reduce((sum, item) => sum + item.upsize, 0);
+}
 
 function removeItem(name) {
 
@@ -1660,6 +1666,12 @@ function updateCart() {
 
             </div>
 
+            <div class="upsize-controls">
+              <strong>Upsize +RM1</strong>
+              <button onclick="changeUpsize('${safeName}',-1)" ${item.upsize === 0 ? 'disabled' : ''}>−</button>
+              <span>${item.upsize} / ${item.quantity} cups</span>
+              <button onclick="changeUpsize('${safeName}',1)" ${item.upsize === item.quantity ? 'disabled' : ''}>+</button>
+            </div>
             `;
 
 
@@ -1717,7 +1729,10 @@ function updateCart() {
 
 
     takeawayFee = orderType === "Takeaway" ? cups : 0;
-    total = Math.round((subtotal - totalDiscount + takeawayFee) * 100) / 100;
+    upsizeFee = getUpsizeCount();
+    total = Math.round((subtotal - totalDiscount + takeawayFee + upsizeFee) * 100) / 100;
+    document.getElementById("upsizeCups").innerText = getUpsizeCount();
+    document.getElementById("upsizeFee").innerText = upsizeFee.toFixed(2);
     document.getElementById("takeawayFee").innerText = takeawayFee.toFixed(2);
 
 
@@ -1951,6 +1966,7 @@ function clearCurrentOrder() {
 function resetDiscount() {
     orderType = "Dine-in";
     takeawayFee = 0;
+    upsizeFee = 0;
     document.getElementById("dineInBtn").classList.add("active");
     document.getElementById("takeawayBtn").classList.remove("active");
 
@@ -2075,7 +2091,8 @@ function completeOrder() {
 
             name +
             " ×" +
-            cart[name].quantity
+            cart[name].quantity +
+            (cart[name].upsize ? " (Upsize ×" + cart[name].upsize + ")" : "")
 
         );
 
@@ -2091,6 +2108,8 @@ function completeOrder() {
     const sale = {
         orderType: orderType,
         takeawayFee: takeawayFee,
+        upsizeCups: getUpsizeCount(),
+        upsizeFee: upsizeFee,
 
 
         order:
@@ -2410,6 +2429,8 @@ function updateDashboard() {
         ${sale.orderType || "—"}
         </td>
         <td>RM${(Number(sale.takeawayFee) || 0).toFixed(2)}</td>
+        <td>${Number(sale.upsizeCups) || 0}</td>
+        <td>RM${(Number(sale.upsizeFee) || 0).toFixed(2)}</td>
         <td>
         <span class="${
             sale.payment === "Cash"
@@ -2539,6 +2560,8 @@ function exportSales() {
 
         "Order Type",
         "Takeaway Charge (RM)",
+        "Upsize Cups",
+        "Upsize Charge (RM)",
         "Payment",
 
         "Final Total (RM)"
@@ -2553,6 +2576,8 @@ function exportSales() {
 
     let totalDiscounts = 0;
     let totalTakeawayFees = 0;
+    let totalUpsizeCups = 0;
+    let totalUpsizeFees = 0;
 
     let cashSales = 0;
 
@@ -2639,6 +2664,8 @@ function exportSales() {
 
             sale.orderType || "",
             (Number(sale.takeawayFee) || 0).toFixed(2),
+            Number(sale.upsizeCups) || 0,
+            (Number(sale.upsizeFee) || 0).toFixed(2),
             sale.payment,
 
             saleTotal
@@ -2657,6 +2684,8 @@ function exportSales() {
 
 
         totalTakeawayFees += Number(sale.takeawayFee) || 0;
+        totalUpsizeCups += Number(sale.upsizeCups) || 0;
+        totalUpsizeFees += Number(sale.upsizeFee) || 0;
         totalDiscounts +=
         saleTotalDiscount;
 
@@ -2714,6 +2743,8 @@ function exportSales() {
 
 
     csv.push(["Total Takeaway Charges (RM)", totalTakeawayFees.toFixed(2)]);
+    csv.push(["Total Upsize Cups", totalUpsizeCups]);
+    csv.push(["Total Upsize Charges (RM)", totalUpsizeFees.toFixed(2)]);
 
     csv.push([
         "Cash Sales (RM)",
