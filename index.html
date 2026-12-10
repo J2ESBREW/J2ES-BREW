@@ -1,3 +1,23 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -558,6 +578,20 @@ RM16
 </span>
 
 </button>
+
+    <button
+class="product"
+onclick="addItem('MATCHA CLOUD',14)">
+
+<span class="product-name">
+MATCHA CLOUD
+</span>
+
+<span class="product-price">
+RM14
+</span>
+
+</button>
     
 <button
 class="product"
@@ -743,6 +777,10 @@ Cups
 
 
 
+<div class="summary-line">
+<span>Takeaway Charge</span>
+<strong>+ RM<span id="takeawayFee">0.00</span></strong>
+</div>
 <div class="summary-line discount-line">
 
 <span id="discountLabel">
@@ -853,6 +891,12 @@ Custom discount is applied per cup.
 </div>
 
 
+
+<div class="payment-title">Order Type</div>
+<div class="payment-methods">
+<button id="dineInBtn" class="active" onclick="selectOrderType('Dine-in')">Dine-in</button>
+<button id="takeawayBtn" onclick="selectOrderType('Takeaway')">Takeaway +RM1/cup</button>
+</div>
 
 <!-- PAYMENT -->
 
@@ -1121,6 +1165,8 @@ Clear History
 
 <th>Total Discount</th>
 
+<th>Order Type</th>
+<th>Takeaway Charge</th>
 <th>Payment</th>
 
 <th>Total</th>
@@ -1159,6 +1205,8 @@ let subtotal = 0;
 let total = 0;
 
 let paymentMethod = "Cash";
+let orderType = "Dine-in";
+let takeawayFee = 0;
 
 
 /*
@@ -1402,8 +1450,7 @@ function updateCustomDiscount() {
     }
 
 
-    discountPerCup =
-    value;
+    discountPerCup = Math.round(value * 100) / 100;
 
 
     updateDiscountButtons();
@@ -1658,9 +1705,9 @@ function updateCart() {
     */
 
 
-    totalDiscount =
-    discountPerCup *
-    cups;
+    totalDiscount = Object.values(cart).reduce((sum, item) =>
+        sum + Math.min(item.price, discountPerCup) * item.quantity, 0);
+    totalDiscount = Math.round(totalDiscount * 100) / 100;
 
 
 
@@ -1669,12 +1716,9 @@ function updateCart() {
     */
 
 
-    total =
-    Math.max(
-        0,
-        subtotal -
-        totalDiscount
-    );
+    takeawayFee = orderType === "Takeaway" ? cups : 0;
+    total = Math.round((subtotal - totalDiscount + takeawayFee) * 100) / 100;
+    document.getElementById("takeawayFee").innerText = takeawayFee.toFixed(2);
 
 
 
@@ -1729,7 +1773,7 @@ function updateCart() {
         discountPerCup.toFixed(2) +
         " × " +
         cups +
-        " cups)";
+        " cups, capped at item price)";
 
 
     } else {
@@ -1758,6 +1802,13 @@ function updateCart() {
    PAYMENT
 ========================= */
 
+
+function selectOrderType(type) {
+    orderType = type;
+    document.getElementById("dineInBtn").classList.toggle("active", type === "Dine-in");
+    document.getElementById("takeawayBtn").classList.toggle("active", type === "Takeaway");
+    updateCart();
+}
 
 function selectPayment(method) {
 
@@ -1898,6 +1949,10 @@ function clearCurrentOrder() {
 
 
 function resetDiscount() {
+    orderType = "Dine-in";
+    takeawayFee = 0;
+    document.getElementById("dineInBtn").classList.add("active");
+    document.getElementById("takeawayBtn").classList.remove("active");
 
 
     discountMode = 0;
@@ -2034,6 +2089,8 @@ function completeOrder() {
 
 
     const sale = {
+        orderType: orderType,
+        takeawayFee: takeawayFee,
 
 
         order:
@@ -2350,6 +2407,10 @@ function updateDashboard() {
 
         <td>
 
+        ${sale.orderType || "—"}
+        </td>
+        <td>RM${(Number(sale.takeawayFee) || 0).toFixed(2)}</td>
+        <td>
         <span class="${
             sale.payment === "Cash"
             ? "cash-tag"
@@ -2476,6 +2537,8 @@ function exportSales() {
 
         "Total Discount (RM)",
 
+        "Order Type",
+        "Takeaway Charge (RM)",
         "Payment",
 
         "Final Total (RM)"
@@ -2489,6 +2552,7 @@ function exportSales() {
     let totalCups = 0;
 
     let totalDiscounts = 0;
+    let totalTakeawayFees = 0;
 
     let cashSales = 0;
 
@@ -2573,6 +2637,8 @@ function exportSales() {
             saleTotalDiscount
             .toFixed(2),
 
+            sale.orderType || "",
+            (Number(sale.takeawayFee) || 0).toFixed(2),
             sale.payment,
 
             saleTotal
@@ -2590,6 +2656,7 @@ function exportSales() {
         saleCups;
 
 
+        totalTakeawayFees += Number(sale.takeawayFee) || 0;
         totalDiscounts +=
         saleTotalDiscount;
 
@@ -2645,6 +2712,8 @@ function exportSales() {
         totalDiscounts.toFixed(2)
     ]);
 
+
+    csv.push(["Total Takeaway Charges (RM)", totalTakeawayFees.toFixed(2)]);
 
     csv.push([
         "Cash Sales (RM)",
@@ -2890,3 +2959,6 @@ selectPayment("Cash");
 
 </body>
 </html>
+
+
+
