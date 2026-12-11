@@ -1,6 +1,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -495,6 +496,8 @@ th {
 .upsize-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; color:#8b1028; font-size:14px; }
 .upsize-controls button { border:1px solid #ddd; border-radius:7px; background:white; padding:7px 12px; cursor:pointer; }
 .upsize-controls button:disabled { opacity:.4; cursor:default; }
+#discountReason { width:100%; padding:12px; border:1px solid #bbb; border-radius:8px; font:inherit; resize:vertical; margin-top:8px; }
+.note-cell { white-space:pre-wrap; overflow-wrap:anywhere; min-width:150px; }
 </style>
 </head>
 
@@ -714,6 +717,32 @@ RM11
 
 </div>
 
+<h3 class="category">☕ Coffee</h3>
+
+<div class="menu-grid">
+
+<button class="product" onclick="addItem('AMERICANO HOT',10)">
+<span class="product-name">AMERICANO HOT</span>
+<span class="product-price">RM10</span>
+</button>
+
+<button class="product" onclick="addItem('AMERICANO COLD',11)">
+<span class="product-name">AMERICANO COLD</span>
+<span class="product-price">RM11</span>
+</button>
+
+<button class="product" onclick="addItem('COFFEE LATTE HOT',11)">
+<span class="product-name">COFFEE LATTE HOT</span>
+<span class="product-price">RM11</span>
+</button>
+
+<button class="product" onclick="addItem('COFFEE LATTE COLD',12)">
+<span class="product-name">COFFEE LATTE COLD</span>
+<span class="product-price">RM12</span>
+</button>
+
+</div>
+
 </div>
 
 
@@ -882,6 +911,16 @@ Custom discount is applied per cup.
 
 
 
+<div class="discount-title"><label for="discountReason">📝 Discount Reason / Note (Optional)</label></div>
+<textarea id="discountReason" rows="2" maxlength="500" placeholder="Enter reason or leave blank"></textarea>
+<div class="payment-methods" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
+<button type="button" onclick="setDiscountReason('Friend')">Friend</button>
+<button type="button" onclick="setDiscountReason('Regular Customer')">Regular Customer</button>
+<button type="button" onclick="setDiscountReason('Staff')">Staff</button>
+<button type="button" onclick="setDiscountReason('Special Promotion')">Special Promotion</button>
+<button type="button" onclick="setDiscountReason('Service Recovery')">Service Recovery</button>
+<button type="button" onclick="setDiscountReason('')">Clear Note</button>
+</div>
 <div class="payment-title">Order Type</div>
 <div class="payment-methods">
 <button id="dineInBtn" class="active" onclick="selectOrderType('Dine-in')">Dine-in</button>
@@ -1154,6 +1193,7 @@ Clear History
 <th>Discount / Cup</th>
 
 <th>Total Discount</th>
+<th>Discount Reason / Note</th>
 
 <th>Order Type</th>
 <th>Takeaway Charge</th>
@@ -1963,7 +2003,11 @@ function clearCurrentOrder() {
 
 
 
+function setDiscountReason(reason) {
+    document.getElementById("discountReason").value = reason;
+}
 function resetDiscount() {
+    setDiscountReason("");
     orderType = "Dine-in";
     takeawayFee = 0;
     upsizeFee = 0;
@@ -2106,6 +2150,7 @@ function completeOrder() {
 
 
     const sale = {
+        discountReason: document.getElementById("discountReason").value.trim(),
         orderType: orderType,
         takeawayFee: takeawayFee,
         upsizeCups: getUpsizeCount(),
@@ -2424,6 +2469,7 @@ function updateDashboard() {
         </td>
 
 
+        <td class="note-cell"></td>
         <td>
 
         ${sale.orderType || "—"}
@@ -2458,6 +2504,7 @@ function updateDashboard() {
         `;
 
 
+        row.querySelector(".note-cell").textContent = sale.discountReason || "—";
         history
         .appendChild(row);
 
@@ -2557,6 +2604,7 @@ function exportSales() {
         "Discount Per Cup (RM)",
 
         "Total Discount (RM)",
+        "Discount Reason / Note",
 
         "Order Type",
         "Takeaway Charge (RM)",
@@ -2662,6 +2710,7 @@ function exportSales() {
             saleTotalDiscount
             .toFixed(2),
 
+            String(sale.discountReason || "").replace(/^[\s]*[=+@-]/, m => "'" + m),
             sale.orderType || "",
             (Number(sale.takeawayFee) || 0).toFixed(2),
             Number(sale.upsizeCups) || 0,
